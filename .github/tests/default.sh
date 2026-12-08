@@ -7,6 +7,10 @@ check_stack_start
 
 check_database_role_is_unprivileged
 
+print_heading "Check that PostgreSQL defaults to 200 connections…"
+postgresql_superuser_query "SHOW max_connections" | grep -x 200
+print_heading "PostgreSQL allows 200 connections :)"
+
 # Checking for external connectivity may not always be possible, e.g. in GitLab CI.
 if [ -z "$DISABLE_EXTERNAL_TESTS" ]
 then
