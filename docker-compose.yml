@@ -169,13 +169,16 @@ services:
   zammad-postgresql:
     # PostgreSQL tuning: dedicated variables for the settings the Zammad documentation
     #   recommends to tune, plus POSTGRES_EXTRA_OPTS for any other setting as raw
-    #   -c flags - see .env.dist. Only variables that are set are passed to the server,
-    #   unset ones leave it completely untouched (including manual tuning in the data
-    #   volume). Compose word-splits the string into argv like a shell, so the
-    #   free-form POSTGRES_EXTRA_OPTS works without a shell wrapper.
+    #   -c flags - see .env.dist. max_connections is always passed: PostgreSQL's own
+    #   default of 100 is less than the 200 an unmodified Zammad stack may use. As a
+    #   command line flag, it takes precedence over a value tuned in the data volume.
+    #   The other variables are only passed when set, unset ones leave the server
+    #   untouched (including manual tuning in the data volume). Compose word-splits
+    #   the string into argv like a shell, so the free-form POSTGRES_EXTRA_OPTS works
+    #   without a shell wrapper.
     command: >-
       postgres
-      ${POSTGRES_MAX_CONNECTIONS:+-c max_connections=${POSTGRES_MAX_CONNECTIONS}}
+      -c max_connections=${POSTGRES_MAX_CONNECTIONS:-200}
       ${POSTGRES_SHARED_BUFFERS:+-c shared_buffers=${POSTGRES_SHARED_BUFFERS}}
       ${POSTGRES_TEMP_BUFFERS:+-c temp_buffers=${POSTGRES_TEMP_BUFFERS}}
       ${POSTGRES_WORK_MEM:+-c work_mem=${POSTGRES_WORK_MEM}}
