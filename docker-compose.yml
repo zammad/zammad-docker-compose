@@ -117,6 +117,11 @@ x-shared:
         condition: service_healthy
       zammad-redis:
         condition: service_healthy
+    # The application containers need the datastores on zammad-backend, and internet
+    #   access on default, for example for mail, webhooks, AI and LDAP.
+    networks:
+      - default
+      - zammad-backend
 
 services:
   zammad-backup:
@@ -136,6 +141,8 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: ${ELASTICSEARCH_JAVA_OPTS:--Xms1g -Xmx1g}
+    networks:
+      - zammad-backend
 
   zammad-init:
     <<: *zammad-service
@@ -153,11 +160,29 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-nginx:
     <<: *zammad-service
     command: ["zammad-nginx"]
     init: false
+    # nginx only proxies to the railsserver and the websocket server, so it gets neither
+    #   the datastore credentials of the shared environment nor access to zammad-backend.
+    environment:
+      NGINX_PORT:
+      NGINX_CLIENT_MAX_BODY_SIZE:
+      NGINX_SERVER_NAME:
+      NGINX_SERVER_SCHEME:
+      ZAMMAD_RAILSSERVER_PORT:
+      TZ: "${TZ:-Europe/Berlin}"
+      # Read by nginx-proxy and acme-companion, see .env.dist.
+      VIRTUAL_HOST:
+      VIRTUAL_PORT:
+      LETSENCRYPT_HOST:
+      LETSENCRYPT_EMAIL:
+    networks:
+      - default
     expose:
       - "${NGINX_PORT:-8080}"
     ports:
@@ -231,6 +256,8 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-railsserver:
     <<: *zammad-service
@@ -253,6 +280,8 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-scheduler:
     <<: *zammad-service
@@ -326,6 +355,15 @@ configs:
       CREATE ROLE :"role" LOGIN PASSWORD :'pass';
       CREATE DATABASE :"db" OWNER :"role";
       EOSQL
+
+networks:
+  # The datastores are attached to this network only. As an internal network, it has no
+  #   route to the internet, and ports published on a container that is attached to
+  #   nothing else do not answer. To publish a datastore port in your own override,
+  #   attach that datastore to the default network as well, which also gives it
+  #   internet access again.
+  zammad-backend:
+    internal: true
 
 volumes:
   elasticsearch-data:

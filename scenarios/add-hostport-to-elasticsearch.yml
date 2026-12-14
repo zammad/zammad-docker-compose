@@ -6,5 +6,9 @@
 
 services:
   zammad-elasticsearch:
+    # Ports cannot be published from the internal zammad-backend network alone, so the
+    #   container joins the default network as well. This also gives it internet access.
+    networks:
+      - default
     ports:
       - "${ELASTICSEARCH_EXPOSE_HTTP_PORT:-9200}:9200"

@@ -3,11 +3,13 @@
 # Adds an external network to Zammad's elasticsearch container, for example to
 #   share it with services from another stack.
 #
+# The container stays on the internal zammad-backend network as well. Unless the
+#   external network is internal itself, it gives the container internet access.
+#
 
 services:
   zammad-elasticsearch:
     networks:
-      - default
       - zammad-elasticsearch-external-network
 
 networks:
