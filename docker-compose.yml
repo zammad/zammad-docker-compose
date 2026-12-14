@@ -43,10 +43,6 @@ x-shared:
       ELASTICSEARCH_PASS:
       ELASTICSEARCH_NAMESPACE:
       ELASTICSEARCH_REINDEX:
-      NGINX_PORT:
-      NGINX_CLIENT_MAX_BODY_SIZE:
-      NGINX_SERVER_NAME:
-      NGINX_SERVER_SCHEME:
       RAILS_TRUSTED_PROXIES:
       ZAMMAD_HTTP_TYPE:
       ZAMMAD_FQDN:
@@ -95,14 +91,6 @@ x-shared:
 
       # ZAMMAD_SESSION_JOBS_CONCURRENT is deprecated, please use ZAMMAD_PROCESS_SESSIONS_JOBS_WORKERS instead.
       ZAMMAD_SESSION_JOBS_CONCURRENT:
-      # Variables used by ngingx-proxy container for reverse proxy creations
-      # for docs refer to https://github.com/nginx-proxy/nginx-proxy
-      VIRTUAL_HOST:
-      VIRTUAL_PORT:
-      # Variables used by acme-companion for retrieval of LetsEncrypt certificate
-      # for docs refer to https://github.com/nginx-proxy/acme-companion
-      LETSENCRYPT_HOST:
-      LETSENCRYPT_EMAIL:
 
     image: ${IMAGE_REPO:-ghcr.io/zammad/zammad}:${VERSION:-7.3.1-0044}
     init: true
@@ -176,9 +164,12 @@ services:
       NGINX_SERVER_SCHEME:
       ZAMMAD_RAILSSERVER_PORT:
       TZ: "${TZ:-Europe/Berlin}"
-      # Read by nginx-proxy and acme-companion, see .env.dist.
+      # Read by nginx-proxy to create the reverse proxy,
+      #   see https://github.com/nginx-proxy/nginx-proxy.
       VIRTUAL_HOST:
       VIRTUAL_PORT:
+      # Read by acme-companion to retrieve the Let's Encrypt certificate,
+      #   see https://github.com/nginx-proxy/acme-companion.
       LETSENCRYPT_HOST:
       LETSENCRYPT_EMAIL:
     networks:
