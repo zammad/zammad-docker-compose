@@ -1,7 +1,11 @@
 ---
 #
 # Exposes Zammad's elasticsearch container on the host, for example to
-#   connect to it from another host.
+#   inspect the index with local tools.
+#
+# Elasticsearch runs without authentication, so the port is bound to 127.0.0.1 by
+#   default. To reach it from other hosts, set ELASTICSEARCH_EXPOSE_HTTP_PORT to an
+#   address and a port, for example 0.0.0.0:9200, see .env.dist.
 #
 
 services:
@@ -11,4 +15,4 @@ services:
     networks:
       - default
     ports:
-      - "${ELASTICSEARCH_EXPOSE_HTTP_PORT:-9200}:9200"
+      - "${ELASTICSEARCH_EXPOSE_HTTP_PORT:-127.0.0.1:9200}:9200"
