@@ -11,7 +11,8 @@
 services:
   zammad-elasticsearch:
     # Ports cannot be published from the internal zammad-backend network alone, so the
-    #   container joins the default network as well. This also gives it internet access.
+    #   container joins the default network as well. nginx and the other containers on
+    #   default can then reach it, and it gets internet access.
     networks:
       - default
     ports:

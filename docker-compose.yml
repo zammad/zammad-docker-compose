@@ -351,8 +351,8 @@ networks:
   # The datastores are attached to this network only. As an internal network, it has no
   #   route to the internet, and ports published on a container that is attached to
   #   nothing else do not answer. To publish a datastore port in your own override,
-  #   attach that datastore to the default network as well, which also gives it
-  #   internet access again.
+  #   attach that datastore to the default network as well. nginx and the other
+  #   containers on default can then reach it again, and it regains internet access.
   zammad-backend:
     internal: true
 
