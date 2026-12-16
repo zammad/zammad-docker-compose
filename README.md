@@ -46,6 +46,12 @@ It also describes how to [use scenarios or customize the stack locally for speci
 
 ## Upgrading
 
+> **Upcoming change with Zammad 7.5:** the datastores will move to an internal network without
+> internet access, and nginx will no longer reach them. Overrides that publish datastore ports,
+> containers you added that use the datastores, and a `VERSION` pinned to an image older than
+> Zammad 7.2.4 will need an adjustment. See
+> [#661](https://github.com/zammad/zammad-docker-compose/issues/661) for details.
+
 For upgrading instructions, see our [Releases](https://github.com/zammad/zammad-docker-compose/releases).
 
 ## PostgreSQL privileges
