@@ -61,6 +61,15 @@ zammad_container_can_connect() {
   docker compose exec --no-TTY "$1" timeout 5 bash -c "echo > /dev/tcp/$2/$3" > /dev/null 2>&1
 }
 
+# The datastores on the internal network, as service:port. The isolation checks below
+#   loop over this list.
+DATASTORE_TARGETS="zammad-postgresql:5432 zammad-redis:6379 zammad-memcached:11211 zammad-elasticsearch:9200"
+
+# An address outside the stack, used as the target of the internet checks. An IP address
+#   rather than a name, so that the checks test the route and not only the DNS lookup.
+INTERNET_PROBE_HOST=1.1.1.1
+INTERNET_PROBE_PORT=443
+
 # nginx only proxies to the railsserver and the websocket server, so it must not be able
 #   to connect to any datastore.
 check_nginx_isolated_from_datastores() {
@@ -69,7 +78,7 @@ check_nginx_isolated_from_datastores() {
   # Positive control: the probe itself works, so the failures below mean isolation.
   zammad_container_can_connect zammad-nginx zammad-railsserver "${ZAMMAD_RAILSSERVER_PORT:-3000}"
 
-  for target in zammad-postgresql:5432 zammad-redis:6379 zammad-memcached:11211 zammad-elasticsearch:9200
+  for target in $DATASTORE_TARGETS
   do
     if zammad_container_can_connect zammad-nginx "${target%:*}" "${target#*:}"
     then
@@ -81,17 +90,12 @@ check_nginx_isolated_from_datastores() {
   print_heading "nginx cannot connect to the datastores :)"
 }
 
-# An address outside the stack, used as the target of the internet checks. An IP address
-#   rather than a name, so that the checks test the route and not only the DNS lookup.
-INTERNET_PROBE_HOST=1.1.1.1
-INTERNET_PROBE_PORT=443
-
 # The datastores sit on the internal network only, which has no route to the internet.
 check_datastores_have_no_internet() {
   print_heading "Check that the datastores cannot reach the internet…"
 
   # The datastore images have nc, but not all of them have bash.
-  for target in zammad-postgresql:5432 zammad-redis:6379 zammad-memcached:11211 zammad-elasticsearch:9200
+  for target in $DATASTORE_TARGETS
   do
     service="${target%:*}"
 
@@ -130,18 +134,30 @@ check_railsserver_has_internet() {
   print_heading "The railsserver can reach the internet :)"
 }
 
-# nginx must not receive the datastore settings. The Zammad image defines defaults for
-#   some of them in its own ENV, so this checks what Compose passes rather than the
+# The environment that Compose passes to a service, one "KEY: value" line each. Unset
+#   variables are listed as well, with the value null. The Zammad image defines defaults
+#   for some settings in its own ENV, so the checks below use this rather than the
 #   environment inside the container.
+compose_service_environment() {
+  environment=$(docker compose config "$1" \
+    | sed -n "/^  $1:/,/^  [a-z]/p" | sed -n '/^    environment:/,/^    [a-z]/p')
+
+  # Control: the environment of the service was found at all. Every Zammad service sets TZ.
+  if ! echo "$environment" | grep -Eq '^ +TZ:'
+  then
+    echo "No environment found for $1" >&2
+    return 1
+  fi
+
+  echo "$environment"
+}
+
+# nginx must not receive the datastore settings.
 check_nginx_receives_no_datastore_settings() {
   print_heading "Check that nginx receives no datastore settings…"
 
-  nginx_environment=$(docker compose config zammad-nginx \
-    | sed -n '/^  zammad-nginx:/,/^  [a-z]/p' | sed -n '/^    environment:/,/^    [a-z]/p')
+  nginx_environment=$(compose_service_environment zammad-nginx)
   echo "$nginx_environment"
-
-  # Control: the environment of nginx was found at all.
-  echo "$nginx_environment" | grep -Eq '^ +TZ:'
 
   if echo "$nginx_environment" | grep -E '^ +(POSTGRESQL_[A-Z_]*|REDIS_[A-Z_]*|MEMCACHE_SERVERS|ELASTICSEARCH_[A-Z_]*|S3_URL):'
   then
@@ -149,4 +165,30 @@ check_nginx_receives_no_datastore_settings() {
   fi
 
   print_heading "nginx receives no datastore settings :)"
+}
+
+# The nginx and reverse proxy settings go to nginx only. Passed to every application
+#   container, VIRTUAL_HOST made nginx-proxy register all of them as upstreams.
+check_reverse_proxy_settings_reach_nginx_only() {
+  print_heading "Check that only nginx receives the nginx and reverse proxy settings…"
+
+  # The railsserver stands in for every service of the shared environment.
+  railsserver_environment=$(compose_service_environment zammad-railsserver)
+  if echo "$railsserver_environment" | grep -E '^ +(NGINX_[A-Z_]*|VIRTUAL_[A-Z_]*|LETSENCRYPT_[A-Z_]*):'
+  then
+    echo "The railsserver receives nginx or reverse proxy settings"
+    exit 1
+  fi
+
+  nginx_environment=$(compose_service_environment zammad-nginx)
+  for key in NGINX_PORT VIRTUAL_HOST
+  do
+    if ! echo "$nginx_environment" | grep -Eq "^ +$key:"
+    then
+      echo "nginx does not receive $key"
+      exit 1
+    fi
+  done
+
+  print_heading "Only nginx receives the nginx and reverse proxy settings :)"
 }

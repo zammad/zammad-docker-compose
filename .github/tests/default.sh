@@ -10,6 +10,7 @@ check_database_role_is_unprivileged
 check_nginx_isolated_from_datastores
 
 check_nginx_receives_no_datastore_settings
+check_reverse_proxy_settings_reach_nginx_only
 
 print_heading "Check that PostgreSQL defaults to 200 connections…"
 postgresql_superuser_query "SHOW max_connections" | grep -x 200
