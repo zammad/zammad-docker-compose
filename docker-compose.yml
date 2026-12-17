@@ -43,10 +43,6 @@ x-shared:
       ELASTICSEARCH_PASS:
       ELASTICSEARCH_NAMESPACE:
       ELASTICSEARCH_REINDEX:
-      NGINX_PORT:
-      NGINX_CLIENT_MAX_BODY_SIZE:
-      NGINX_SERVER_NAME:
-      NGINX_SERVER_SCHEME:
       RAILS_TRUSTED_PROXIES:
       ZAMMAD_HTTP_TYPE:
       ZAMMAD_FQDN:
@@ -95,14 +91,6 @@ x-shared:
 
       # ZAMMAD_SESSION_JOBS_CONCURRENT is deprecated, please use ZAMMAD_PROCESS_SESSIONS_JOBS_WORKERS instead.
       ZAMMAD_SESSION_JOBS_CONCURRENT:
-      # Variables used by ngingx-proxy container for reverse proxy creations
-      # for docs refer to https://github.com/nginx-proxy/nginx-proxy
-      VIRTUAL_HOST:
-      VIRTUAL_PORT:
-      # Variables used by acme-companion for retrieval of LetsEncrypt certificate
-      # for docs refer to https://github.com/nginx-proxy/acme-companion
-      LETSENCRYPT_HOST:
-      LETSENCRYPT_EMAIL:
 
     image: ${IMAGE_REPO:-ghcr.io/zammad/zammad}:${VERSION:-7.3.1-0044}
     init: true
@@ -117,6 +105,11 @@ x-shared:
         condition: service_healthy
       zammad-redis:
         condition: service_healthy
+    # The application containers need the datastores on zammad-backend, and internet
+    #   access on default, for example for mail, webhooks, AI and LDAP.
+    networks:
+      - default
+      - zammad-backend
 
 services:
   zammad-backup:
@@ -136,6 +129,8 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: ${ELASTICSEARCH_JAVA_OPTS:--Xms1g -Xmx1g}
+    networks:
+      - zammad-backend
 
   zammad-init:
     <<: *zammad-service
@@ -153,11 +148,32 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-nginx:
     <<: *zammad-service
     command: ["zammad-nginx"]
     init: false
+    # nginx only proxies to the railsserver and the websocket server, so it gets neither
+    #   the datastore credentials of the shared environment nor access to zammad-backend.
+    environment:
+      NGINX_PORT:
+      NGINX_CLIENT_MAX_BODY_SIZE:
+      NGINX_SERVER_NAME:
+      NGINX_SERVER_SCHEME:
+      ZAMMAD_RAILSSERVER_PORT:
+      TZ: "${TZ:-Europe/Berlin}"
+      # Read by nginx-proxy to create the reverse proxy,
+      #   see https://github.com/nginx-proxy/nginx-proxy.
+      VIRTUAL_HOST:
+      VIRTUAL_PORT:
+      # Read by acme-companion to retrieve the Let's Encrypt certificate,
+      #   see https://github.com/nginx-proxy/acme-companion.
+      LETSENCRYPT_HOST:
+      LETSENCRYPT_EMAIL:
+    networks:
+      - default
     expose:
       - "${NGINX_PORT:-8080}"
     ports:
@@ -231,6 +247,8 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-railsserver:
     <<: *zammad-service
@@ -253,6 +271,8 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 5
+    networks:
+      - zammad-backend
 
   zammad-scheduler:
     <<: *zammad-service
@@ -326,6 +346,15 @@ configs:
       CREATE ROLE :"role" LOGIN PASSWORD :'pass';
       CREATE DATABASE :"db" OWNER :"role";
       EOSQL
+
+networks:
+  # The datastores are attached to this network only. As an internal network, it has no
+  #   route to the internet, and ports published on a container that is attached to
+  #   nothing else do not answer. To publish a datastore port in your own override,
+  #   attach that datastore to the default network as well. nginx and the other
+  #   containers on default can then reach it again, and it regains internet access.
+  zammad-backend:
+    internal: true
 
 volumes:
   elasticsearch-data:

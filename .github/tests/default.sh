@@ -7,6 +7,11 @@ check_stack_start
 
 check_database_role_is_unprivileged
 
+check_nginx_isolated_from_datastores
+
+check_nginx_receives_no_datastore_settings
+check_reverse_proxy_settings_reach_nginx_only
+
 print_heading "Check that PostgreSQL defaults to 200 connections…"
 postgresql_superuser_query "SHOW max_connections" | grep -x 200
 print_heading "PostgreSQL allows 200 connections :)"
@@ -17,6 +22,10 @@ then
   print_heading "Check external connectivity on exposed port…"
   curl http://localhost:8080 | grep "Zammad"
   print_heading "Zammad is available via external port :)"
+
+  check_datastores_have_no_internet
+
+  check_railsserver_has_internet
 fi
 
 print_heading "Check if elasticsearch index is present…"
