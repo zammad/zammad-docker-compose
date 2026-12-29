@@ -43,6 +43,11 @@ jobs:
     name: "Run tests with remote docker image"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # TODO: Remove before merging the new network layout at the Zammad 7.5 release, so
+    #   that the stack is tested with the pinned image of docker-compose.yml again.
+    #   Until then, it is tested with the image of the coming release.
+    env:
+      VERSION: develop
     strategy:
       matrix:
         module:
